@@ -188,6 +188,10 @@ hood_rim.data.materials.append(trim_mat if "trim_mat" in globals() else hoodmat)
 hood_rim.parent = root
 hood_rim.matrix_parent_inverse = root.matrix_world.inverted()
 
+trim_mat = mat("Dark fabric trim", (0.065, 0.08, 0.12), roughness=0.6)
+zipper_mat = mat("Brushed metal zipper", (0.25, 0.28, 0.34), metallic=0.65, roughness=0.32)
+accent_mat = mat("Muted red stitching", (0.42, 0.018, 0.03), emission=0.15)
+
 # Shoulder silhouette and arms with visible cuffs/hands.
 limbs = []
 for side in (-1, 1):
@@ -230,9 +234,6 @@ for side in (-1, 1):
     limbs.append(("leg", side, leg_pivot))
 
 # Fabric details: zipper, drawstrings, pocket and small chest mark.
-zipper_mat = mat("Brushed metal zipper", (0.25, 0.28, 0.34), metallic=0.65, roughness=0.32)
-trim_mat = mat("Dark fabric trim", (0.065, 0.08, 0.12), roughness=0.6)
-accent_mat = mat("Muted red stitching", (0.42, 0.018, 0.03), emission=0.15)
 capsule("Front zipper", (0, -0.337, 1.15), (0, -0.355, 2.12), 0.012, zipper_mat, root)
 for side in (-1, 1):
     capsule("Hood drawstring", (side * 0.13, -0.405, 2.22),
