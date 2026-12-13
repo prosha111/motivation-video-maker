@@ -283,6 +283,4 @@ scene.render.filepath = OUTPUT_MP4
 # Set camera depth of field off for reliable rendering
 camera.data.dof.use_dof = False
 
-print("3D scene ready. Rendering motivation_3d.mp4 ...")
-bpy.ops.render.render(animation=True)
-print("Finished: " + OUTPUT_MP4)
+print("3D scene ready. Review the camera view, then render the animation from Render > Render Animation.")
