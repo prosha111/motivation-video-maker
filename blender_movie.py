@@ -24,7 +24,9 @@ scene.frame_end = 24 * 18
 scene.render.image_settings.file_format = "FFMPEG"
 scene.render.ffmpeg.format = "MPEG4"
 scene.render.ffmpeg.codec = "H264"
-OUTPUT_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()\nOUTPUT_MP4 = os.path.join(OUTPUT_DIR, "motivation_3d.mp4")\nscene.render.filepath = OUTPUT_MP4
+OUTPUT_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+OUTPUT_MP4 = os.path.join(OUTPUT_DIR, "motivation_3d.mp4")
+scene.render.filepath = OUTPUT_MP4
 scene.view_settings.view_transform = "AgX"
 scene.render.film_transparent = False
 
