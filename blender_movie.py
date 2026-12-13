@@ -126,73 +126,124 @@ for i in range(7):
     bpy.context.object.name = "Distant mountain"
     bpy.context.object.data.materials.append(rockmat)
 
-# ---------- consistent stylized 3D hero ----------
+# ---------- redesigned stylized 3D hero ----------
+# A more cohesive game-like silhouette: shaped torso, layered hood,
+# tapered sleeves/trousers, hands, shoes and fabric details.
 root = bpy.data.objects.new("HERO root", None)
 scene.collection.objects.link(root)
 root.location = (0, 0, 0)
 
-# Torso and hood; hero is always the same model
-torso = uv("Hoodie torso", (0, 0, 1.65), (0.57, 0.38, 0.82), coat, root)
-hood = uv("Oversized hood", (0, 0.04, 2.45), (0.48, 0.43, 0.52), hoodmat, root)
-face_shadow = uv("Face shadow", (0, -0.30, 2.40), (0.29, 0.08, 0.32), shoe, root)
-uv("Left shoulder", (-0.48, 0, 2.05), (0.30, 0.34, 0.34), coat, root)
-uv("Right shoulder", (0.48, 0, 2.05), (0.30, 0.34, 0.34), coat, root)
+def shaped_body(name, rings, material, parent):
+    # Each ring: (z, radius_x, radius_y). Smooth quad surface.
+    verts, faces = [], []
+    segments = 32
+    for z, rx, ry in rings:
+        for i in range(segments):
+            a = 2 * math.pi * i / segments
+            verts.append((rx * math.cos(a), ry * math.sin(a), z))
+    for j in range(len(rings) - 1):
+        for i in range(segments):
+            a = j * segments + i
+            b = j * segments + (i + 1) % segments
+            faces.append((a, b, b + segments, a + segments))
+    faces.append(tuple(range(segments - 1, -1, -1)))
+    last = (len(rings) - 1) * segments
+    faces.append(tuple(last + i for i in range(segments)))
+    mesh = bpy.data.meshes.new(name + " mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(obj)
+    obj.parent = parent
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    bevel = obj.modifiers.new("Soft fabric silhouette", "BEVEL")
+    bevel.width = 0.045
+    bevel.segments = 3
+    return obj
 
-# Arms and legs are separate pivot objects for simple walk-cycle animation
-limbs = []
-for side in (-1, 1):
-    arm_pivot = bpy.data.objects.new("Arm pivot", None)
-    scene.collection.objects.link(arm_pivot)
-    arm_pivot.parent = root
-    arm_pivot.location = (side * 0.52, 0, 2.12)
-    arm = cylinder_between("Hoodie sleeve", (side * 0.52, 0, 2.12), (side * 0.68, 0, 1.35), 0.19, coat, root)
-    arm.parent = arm_pivot
-    arm.location = (side * 0.16, 0, -0.38)
-    arm.rotation_euler = (0, 0, 0)
-    hand = uv("Hand", (side * 0.68, -0.01, 1.30), (0.14, 0.14, 0.16), skin, arm_pivot)
-    hand.location = (side * 0.16, -0.01, -0.83)
-    limbs.append(("arm", side, arm_pivot))
+def capsule(name, a, b, radius, material, parent=None):
+    obj = cylinder_between(name, a, b, radius, material, parent)
+    bevel = obj.modifiers.new("Rounded clothing edges", "BEVEL")
+    bevel.width = min(radius * 0.45, 0.07)
+    bevel.segments = 3
+    return obj
 
-    leg_pivot = bpy.data.objects.new("Leg pivot", None)
-    scene.collection.objects.link(leg_pivot)
-    leg_pivot.parent = root
-    leg_pivot.location = (side * 0.24, 0, 1.0)
-    leg = cylinder_between("Trouser leg", (side * 0.24, 0, 1.0), (side * 0.28, 0, 0.22), 0.22, pants, root)
-    leg.parent = leg_pivot
-    leg.location = (0, 0, -0.40)
-    foot = uv("Sneaker", (side * 0.28, -0.18, 0.12), (0.24, 0.38, 0.13), shoe, leg_pivot)
-    foot.location = (0, -0.18, -0.88)
-    limbs.append(("leg", side, leg_pivot))
+# Torso is a single tapered mesh rather than a sphere.
+shaped_body("Tailored hoodie body", [
+    (0.92, 0.34, 0.25), (1.05, 0.43, 0.29), (1.42, 0.50, 0.32),
+    (1.88, 0.59, 0.34), (2.12, 0.48, 0.30), (2.20, 0.34, 0.25)
+], coat, root)
 
-# ---------- stylized game-like character details ----------
-# Hoodie details make the hero read more clearly as a designed 3D character.
-zipper_mat = mat("Hoodie zipper", (0.22, 0.25, 0.32), metallic=0.55, roughness=0.35)
-trim_mat = mat("Hoodie trim", (0.07, 0.085, 0.12), roughness=0.55)
-hood_glow = mat("Small red fabric accents", (0.38, 0.018, 0.03), emission=0.18)
-
-# Front zipper and two drawstrings
-cylinder_between("Hoodie front zipper", (0, -0.385, 1.25), (0, -0.385, 2.12), 0.018, zipper_mat, root)
-for side in (-1, 1):
-    cylinder_between("Hood drawstring", (side * 0.13, -0.405, 2.22), (side * 0.16, -0.415, 1.88), 0.018, trim_mat, root)
-    uv("Drawstring tip", (side * 0.16, -0.415, 1.86), (0.035, 0.035, 0.055), hood_glow, root)
-
-# Hood opening rim: a dark oval gives the hood a readable opening.
-bpy.ops.mesh.primitive_torus_add(major_radius=0.285, minor_radius=0.045, major_segments=32, minor_segments=10,
-                                location=(0, -0.325, 2.42), rotation=(math.radians(90), 0, 0))
+# Hood and head shadow form a layered opening.
+uv("Hood back volume", (0, 0.07, 2.48), (0.49, 0.43, 0.53), hoodmat, root)
+uv("Shadowed face", (0, -0.285, 2.40), (0.285, 0.075, 0.31), shoe, root)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.285, minor_radius=0.052,
+    major_segments=40, minor_segments=12, location=(0, -0.345, 2.42),
+    rotation=(math.radians(90), 0, 0))
 hood_rim = bpy.context.object
-hood_rim.name = "Hood opening rim"
+hood_rim.name = "Thick hood opening"
 hood_rim.scale = (1.0, 1.12, 1.0)
-hood_rim.data.materials.append(trim_mat)
+hood_rim.data.materials.append(trim_mat if "trim_mat" in globals() else hoodmat)
 hood_rim.parent = root
 hood_rim.matrix_parent_inverse = root.matrix_world.inverted()
 
-# Subtle shoulder seams and sleeve cuffs
+# Shoulder silhouette and arms with visible cuffs/hands.
+limbs = []
 for side in (-1, 1):
-    uv("Sleeve cuff", (side * 0.66, -0.01, 1.34), (0.17, 0.18, 0.12), trim_mat, root)
-    uv("Shoulder seam", (side * 0.47, -0.30, 2.08), (0.18, 0.035, 0.045), trim_mat, root)
+    uv("Rounded shoulder", (side * 0.48, 0, 2.02), (0.30, 0.32, 0.30), coat, root)
+    pivot = bpy.data.objects.new("Arm pivot " + str(side), None)
+    scene.collection.objects.link(pivot)
+    pivot.parent = root
+    pivot.location = (side * 0.53, 0, 2.02)
+    sleeve = capsule("Tapered hoodie sleeve",
+        (side * 0.53, 0, 2.02), (side * 0.72, -0.015, 1.28), 0.17, coat, root)
+    sleeve.parent = pivot
+    sleeve.matrix_parent_inverse = pivot.matrix_world.inverted()
+    hand = uv("Hand", (side * 0.73, -0.02, 1.19), (0.115, 0.12, 0.16), skin, root)
+    hand.parent = pivot
+    hand.matrix_parent_inverse = pivot.matrix_world.inverted()
+    cuff = uv("Ribbed sleeve cuff", (side * 0.72, -0.015, 1.31),
+              (0.18, 0.18, 0.09), trim_mat, root)
+    cuff.parent = pivot
+    cuff.matrix_parent_inverse = pivot.matrix_world.inverted()
+    limbs.append(("arm", side, pivot))
 
-# A small emblem on the chest
-uv("Chest emblem", (0.22, -0.378, 1.92), (0.09, 0.025, 0.09), hood_glow, root)
+# Separate tapered trouser legs and shaped sneakers.
+for side in (-1, 1):
+    leg_pivot = bpy.data.objects.new("Leg pivot " + str(side), None)
+    scene.collection.objects.link(leg_pivot)
+    leg_pivot.parent = root
+    leg_pivot.location = (side * 0.23, 0, 1.02)
+    leg = capsule("Tapered trouser leg",
+        (side * 0.23, 0, 1.02), (side * 0.27, 0, 0.20), 0.16, pants, root)
+    leg.parent = leg_pivot
+    leg.matrix_parent_inverse = leg_pivot.matrix_world.inverted()
+    sneaker = uv("Layered sneaker", (side * 0.27, -0.16, 0.12),
+                 (0.22, 0.34, 0.13), shoe, root)
+    sneaker.parent = leg_pivot
+    sneaker.matrix_parent_inverse = leg_pivot.matrix_world.inverted()
+    sole = uv("Sneaker sole", (side * 0.27, -0.16, 0.055),
+              (0.225, 0.345, 0.055), trim_mat, root)
+    sole.parent = leg_pivot
+    sole.matrix_parent_inverse = leg_pivot.matrix_world.inverted()
+    limbs.append(("leg", side, leg_pivot))
+
+# Fabric details: zipper, drawstrings, pocket and small chest mark.
+zipper_mat = mat("Brushed metal zipper", (0.25, 0.28, 0.34), metallic=0.65, roughness=0.32)
+trim_mat = mat("Dark fabric trim", (0.065, 0.08, 0.12), roughness=0.6)
+accent_mat = mat("Muted red stitching", (0.42, 0.018, 0.03), emission=0.15)
+capsule("Front zipper", (0, -0.337, 1.15), (0, -0.355, 2.12), 0.012, zipper_mat, root)
+for side in (-1, 1):
+    capsule("Hood drawstring", (side * 0.13, -0.405, 2.22),
+            (side * 0.16, -0.405, 1.91), 0.012, trim_mat, root)
+    uv("Drawstring end", (side * 0.16, -0.405, 1.90), (0.025, 0.025, 0.04), accent_mat, root)
+cube("Kangaroo pocket", (0, -0.326, 1.35), (0.52, 0.035, 0.22), trim_mat, 0.07).parent = root
+uv("Chest insignia", (0.25, -0.35, 1.88), (0.065, 0.025, 0.075), accent_mat, root)
+
+# A subtle hood seam and waistband help the silhouette read as clothing.
+capsule("Hood seam", (-0.31, -0.23, 2.50), (0.31, -0.23, 2.50), 0.012, trim_mat, root)
+cube("Hoodie waistband", (0, 0, 0.98), (0.76, 0.53, 0.10), trim_mat, 0.045).parent = root
 
 # ---------- lighting ----------
 def area(name, loc, power, color, size):
