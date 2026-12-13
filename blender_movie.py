@@ -164,6 +164,36 @@ for side in (-1, 1):
     foot.location = (0, -0.18, -0.88)
     limbs.append(("leg", side, leg_pivot))
 
+# ---------- stylized game-like character details ----------
+# Hoodie details make the hero read more clearly as a designed 3D character.
+zipper_mat = mat("Hoodie zipper", (0.22, 0.25, 0.32), metallic=0.55, roughness=0.35)
+trim_mat = mat("Hoodie trim", (0.07, 0.085, 0.12), roughness=0.55)
+hood_glow = mat("Small red fabric accents", (0.38, 0.018, 0.03), emission=0.18)
+
+# Front zipper and two drawstrings
+cylinder_between("Hoodie front zipper", (0, -0.385, 1.25), (0, -0.385, 2.12), 0.018, zipper_mat, root)
+for side in (-1, 1):
+    cylinder_between("Hood drawstring", (side * 0.13, -0.405, 2.22), (side * 0.16, -0.415, 1.88), 0.018, trim_mat, root)
+    uv("Drawstring tip", (side * 0.16, -0.415, 1.86), (0.035, 0.035, 0.055), hood_glow, root)
+
+# Hood opening rim: a dark oval gives the hood a readable opening.
+bpy.ops.mesh.primitive_torus_add(major_radius=0.285, minor_radius=0.045, major_segments=32, minor_segments=10,
+                                location=(0, -0.325, 2.42), rotation=(math.radians(90), 0, 0))
+hood_rim = bpy.context.object
+hood_rim.name = "Hood opening rim"
+hood_rim.scale = (1.0, 1.12, 1.0)
+hood_rim.data.materials.append(trim_mat)
+hood_rim.parent = root
+hood_rim.matrix_parent_inverse = root.matrix_world.inverted()
+
+# Subtle shoulder seams and sleeve cuffs
+for side in (-1, 1):
+    uv("Sleeve cuff", (side * 0.66, -0.01, 1.34), (0.17, 0.18, 0.12), trim_mat, root)
+    uv("Shoulder seam", (side * 0.47, -0.30, 2.08), (0.18, 0.035, 0.045), trim_mat, root)
+
+# A small emblem on the chest
+uv("Chest emblem", (0.22, -0.378, 1.92), (0.09, 0.025, 0.09), hood_glow, root)
+
 # ---------- lighting ----------
 def area(name, loc, power, color, size):
     bpy.ops.object.light_add(type="AREA", location=loc)
